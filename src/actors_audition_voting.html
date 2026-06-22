@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Actor's Audition — Voting</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1A1A1A;padding:1.5rem;max-width:480px;margin:0 auto;background:#fff;min-height:100vh}
+.screen{display:none}.screen.active{display:block}
+.title{font-size:18px;font-weight:500;margin-bottom:1.5rem;text-align:center}
+.subtitle{font-size:13px;color:#666;text-align:center;margin-bottom:1.5rem}
+input[type=text]{width:100%;margin-bottom:8px;padding:8px 12px;border:0.5px solid #ccc;border-radius:8px;font-size:14px;outline:none;font-family:inherit}
+input[type=text]:focus{border-color:#378ADD}
+input[type=range]{width:100%;accent-color:#378ADD}
+.btn{width:100%;padding:11px;border:0.5px solid #ccc;border-radius:8px;background:transparent;cursor:pointer;font-size:14px;color:#1A1A1A;transition:background 0.15s;font-family:inherit}
+.btn:hover{background:#F1EFE8}
+.btn:active{transform:scale(0.98)}
+.btn-primary{background:#E6F1FB;border-color:#B5D4F4;color:#0C447C;font-weight:500}
+.btn-primary:hover{background:#B5D4F4}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+.btn-danger{background:#FCEBEB;border-color:#F7C1C1;color:#791F1F}
+.btn-danger:hover{background:#F7C1C1}
+.btn-success{background:#E1F5EE;border-color:#5DCAA5;color:#085041;font-weight:500}
+.player-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-bottom:1.5rem}
+.player-icon{border:0.5px solid #D3D1C7;border-radius:12px;padding:16px 8px;text-align:center;cursor:pointer;transition:background 0.15s;position:relative;-webkit-tap-highlight-color:transparent}
+.player-icon:hover{background:#F1EFE8}
+.player-icon:active{transform:scale(0.97)}
+.player-icon.voted{border-color:#5DCAA5;background:#E1F5EE;cursor:default}
+.player-icon.voted .check{display:block}
+.player-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:16px;margin:0 auto 8px}
+.player-name{font-size:13px;font-weight:500;word-break:break-all}
+.check{display:none;position:absolute;top:8px;right:8px;color:#0F6E56;font-size:18px}✓
+.vote-header{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem}
+.back-btn{border:0.5px solid #D3D1C7;border-radius:8px;padding:6px 12px;background:transparent;cursor:pointer;font-size:13px;color:#666;font-family:inherit}
+.back-btn:hover{background:#F1EFE8}
+.vote-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.vote-btn{padding:24px 8px;border:0.5px solid #D3D1C7;border-radius:12px;background:transparent;cursor:pointer;font-size:15px;font-weight:500;text-align:center;transition:all 0.15s;-webkit-tap-highlight-color:transparent;font-family:inherit}
+.vote-btn:active{transform:scale(0.96)}
+.vote-btn.selected{border-width:2px;border-color:#378ADD;background:#E6F1FB;color:#0C447C}
+.vote-btn.pass-btn{grid-column:span 2;padding:16px 8px;font-size:14px}
+.vote-btn.pass-btn.selected{border-width:2px;border-color:#EF9F27;background:#FAEEDA;color:#633806}
+.round-info{background:#F1EFE8;border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.results-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.5rem}
+.result-card{background:#F1EFE8;border-radius:12px;padding:16px;text-align:center}
+.result-card.winner{border:2px solid #378ADD;background:#E6F1FB}
+.result-option{font-size:13px;color:#666;margin-bottom:6px;font-weight:500}
+.result-card.winner .result-option{color:#0C447C}
+.result-num{font-size:30px;font-weight:500}
+.result-votes{font-size:11px;color:#666;margin-top:4px}
+.result-card.winner .result-votes{color:#185FA5}
+.divider{height:0.5px;background:#D3D1C7;margin:1rem 0}
+.setup-row{display:flex;gap:8px;margin-bottom:8px}
+.setup-row input{flex:1;margin:0}
+.add-btn{padding:8px 14px;border:0.5px solid #ccc;border-radius:8px;background:transparent;cursor:pointer;font-size:14px;white-space:nowrap;font-family:inherit}
+.add-btn:hover{background:#F1EFE8}
+.player-list{margin-bottom:1rem;min-height:32px}
+.player-tag{display:inline-flex;align-items:center;gap:6px;background:#F1EFE8;border-radius:8px;padding:4px 8px 4px 10px;margin:4px;font-size:13px}
+.remove-tag{background:none;border:none;cursor:pointer;color:#888;font-size:16px;padding:0;line-height:1}
+.round-badge{background:#F1EFE8;border-radius:8px;padding:2px 10px;font-size:12px;color:#666}
+.pass-prompt{background:#F1EFE8;border-radius:12px;padding:2rem;text-align:center;margin-bottom:1.5rem}
+.pass-prompt-name{font-size:22px;font-weight:500;margin-bottom:6px}
+.pass-prompt-sub{font-size:13px;color:#666}
+.sel-indicator{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;min-height:26px;align-items:center}
+.sel-badge{background:#E6F1FB;color:#0C447C;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:500}
+.sel-badge.pass{background:#FAEEDA;color:#633806}
+.no-sel{font-size:12px;color:#aaa;padding:2px 0}
+.ticket-warn{font-size:12px;text-align:center;margin-bottom:12px;min-height:18px;color:#666}
+.hdr-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.reset-btn{border:none;background:transparent;cursor:pointer;color:#ccc;font-size:12px;padding:4px 6px;border-radius:6px;font-family:inherit}
+.reset-btn:hover{background:#FCEBEB;color:#791F1F}
+.notice{font-size:12px;border-radius:8px;padding:8px 12px;margin-bottom:12px;text-align:center}
+.notice-warning{background:#FAEEDA;color:#633806}
+.notice-info{background:#E1F5EE;color:#085041}
+.slider-row{display:flex;align-items:center;gap:10px;margin-bottom:1rem}
+.slider-row input{flex:1}
+.slider-row span{font-size:14px;font-weight:500;min-width:24px}
+.done-icon{font-size:56px;text-align:center;margin-bottom:1rem}
+.done-stats{background:#F1EFE8;border-radius:12px;padding:1rem;margin-bottom:1.5rem;font-size:13px;color:#666;text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+
+<div id="setup" class="screen active">
+  <p class="title">Actor's Audition — Voting</p>
+  <p class="subtitle">Enter player names, then configure settings below</p>
+  <div class="setup-row">
+    <input type="text" id="name-input" placeholder="Player name" maxlength="12">
+    <button class="add-btn" onclick="addPlayer()">Add</button>
+  </div>
+  <div class="player-list" id="player-list"></div>
+  <div class="divider"></div>
+  <p style="font-size:13px;color:#666;margin-bottom:6px">Valid votes per player</p>
+  <div class="slider-row">
+    <input type="range" min="1" max="10" value="5" id="tickets-slider">
+    <span id="tickets-out">5</span>
+  </div>
+  <p style="font-size:13px;color:#666;margin-bottom:6px">Number of rounds</p>
+  <div class="slider-row">
+    <input type="range" min="1" max="15" value="10" id="rounds-slider">
+    <span id="rounds-out">10</span>
+  </div>
+  <button class="btn btn-primary" id="start-btn" onclick="startGame()" disabled style="margin-top:8px">Start Game ↗</button>
+</div>
+
+<div id="lobby" class="screen">
+  <div style="position:relative;text-align:center;margin-bottom:4px">
+    <p class="title" style="margin:0">Tap to vote</p>
+    <span class="round-badge" id="round-badge" style="display:block;margin:6px auto 0;width:fit-content">Round 1 / 10</span>
+    <button onclick="confirmReset()" style="position:absolute;top:0;right:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:12px;font-family:inherit;padding:2px 4px">✕</button>
+  </div>
+  <p class="subtitle" id="lobby-sub">Pass the phone to each player in turn</p>
+  <div id="attempt-notice" class="notice notice-warning" style="display:none"></div>
+  <div class="player-grid" id="player-grid"></div>
+  <button class="btn btn-primary" id="results-btn" onclick="showResults()" disabled>See Results ↗</button>
+</div>
+
+<div id="pass-screen" class="screen">
+  <div class="pass-prompt">
+    <div style="font-size:40px;margin-bottom:12px">📱</div>
+    <div class="pass-prompt-name" id="pass-name"></div>
+    <div class="pass-prompt-sub">Please pass the phone to this player</div>
+  </div>
+  <button class="btn btn-primary" onclick="enterVoting()">I'm <span id="pass-name-btn"></span> — Start Voting ↗</button>
+  <div class="divider"></div>
+  <button class="btn" onclick="backToLobby()">Back to Lobby</button>
+</div>
+
+<div id="voting" class="screen">
+  <div class="vote-header">
+    <button class="back-btn" onclick="cancelVoting()">Cancel</button>
+    <span id="voter-name" style="font-size:15px;font-weight:500"></span>
+  </div>
+  <div class="round-info">
+    <span id="vote-round-info">Round 1</span>
+    <span style="font-size:12px;color:#666">Multi-select 1 / 2 / 3</span>
+  </div>
+  <div id="attempt-notice-vote" class="notice notice-warning" style="display:none"></div>
+  <div class="sel-indicator" id="sel-indicator">
+    <span class="no-sel">Nothing selected yet</span>
+  </div>
+  <div class="vote-btns">
+    <button class="vote-btn" id="btn1" onclick="toggleVote(1)">Option 1</button>
+    <button class="vote-btn" id="btn2" onclick="toggleVote(2)">Option 2</button>
+    <button class="vote-btn" id="btn3" onclick="toggleVote(3)">Option 3</button>
+    <button class="vote-btn pass-btn" id="btn-pass" onclick="togglePass()">Abstain (no valid vote)</button>
+  </div>
+  <div class="ticket-warn" id="ticket-warning"></div>
+  <button class="btn btn-primary" id="confirm-btn" onclick="confirmVote()" disabled>Confirm Vote</button>
+</div>
+
+<div id="results" class="screen">
+  <div style="position:relative;text-align:center;margin-bottom:1.5rem">
+    <p class="title" style="margin:0" id="results-title">Round 1 Results</p>
+    <button onclick="confirmReset()" style="position:absolute;top:0;right:0;background:none;border:none;cursor:pointer;color:#ccc;font-size:12px;font-family:inherit;padding:2px 4px">✕</button>
+  </div>
+  <div id="results-notice" class="notice" style="display:none"></div>
+  <div class="results-grid">
+    <div class="result-card" id="res1"><div class="result-option">Option 1</div><div class="result-num" id="res1-num">0</div><div class="result-votes">votes</div></div>
+    <div class="result-card" id="res2"><div class="result-option">Option 2</div><div class="result-num" id="res2-num">0</div><div class="result-votes">votes</div></div>
+    <div class="result-card" id="res3"><div class="result-option">Option 3</div><div class="result-num" id="res3-num">0</div><div class="result-votes">votes</div></div>
+  </div>
+  <div id="result-verdict" style="text-align:center;margin-bottom:1.5rem;font-size:14px;color:#666"></div>
+  <button class="btn btn-primary" id="next-btn" onclick="nextRound()">Next Round ↗</button>
+</div>
+
+<div id="done" class="screen">
+  <div class="done-icon">🎬</div>
+  <p class="title">Game Complete!</p>
+  <div class="done-stats" id="done-stats"></div>
+  <button class="btn btn-success" onclick="confirmReset()">Play Again ↗</button>
+</div>
+
+<script>
+const SAVE_KEY='actors_audition_v2';
+const COLORS=['#E6F1FB','#E1F5EE','#FAEEDA','#FAECE7','#EEEDFE','#FBEAF0','#EAF3DE','#F1EFE8'];
+const TCOLORS=['#0C447C','#085041','#633806','#712B13','#3C3489','#72243E','#27500A','#444441'];
+
+let players=[], round=1, totalRounds=10, maxTickets=5;
+let currentVoter=null, votes={}, attempt=1; // attempt: 1=first vote, 2=second vote (redraw)
+
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+
+function save(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({players,round,totalRounds,maxTickets,votes,attempt}));}catch(e){}
+}
+
+function loadSaved(){
+  try{
+    const d=localStorage.getItem(SAVE_KEY);
+    if(!d) return false;
+    const s=JSON.parse(d);
+    players=s.players||[]; round=s.round||1; totalRounds=s.totalRounds||10;
+    maxTickets=s.maxTickets||5; votes=s.votes||{}; attempt=s.attempt||1;
+    return players.length>0;
+  }catch(e){return false;}
+}
+
+$('name-input').addEventListener('keydown',e=>{if(e.key==='Enter')addPlayer()});
+$('tickets-slider').addEventListener('input',function(){$('tickets-out').textContent=this.value});
+$('rounds-slider').addEventListener('input',function(){$('rounds-out').textContent=this.value});
+
+function addPlayer(){
+  const name=$('name-input').value.trim();
+  if(!name||players.find(p=>p.name===name)||players.length>=8) return;
+  players.push({name,tickets:0});
+  $('name-input').value='';
+  renderTags();
+  $('start-btn').disabled=players.length<2;
+}
+
+function removePlayer(name){
+  players=players.filter(p=>p.name!==name);
+  renderTags();
+  $('start-btn').disabled=players.length<2;
+}
+
+function renderTags(){
+  $('player-list').innerHTML=players.map(p=>`
+    <span class="player-tag">${p.name}<button class="remove-tag" onclick="removePlayer('${p.name}')" aria-label="remove">×</button></span>
+  `).join('');
+}
+
+function startGame(){
+  maxTickets=parseInt($('tickets-slider').value);
+  totalRounds=parseInt($('rounds-slider').value);
+  players.forEach(p=>p.tickets=maxTickets);
+  round=1; attempt=1; votes={};
+  initRoundVotes();
+  save();
+  renderLobby();
+  show('lobby');
+}
+
+function initRoundVotes(){
+  players.forEach(p=>votes[p.name]={choices:[],pass:false,confirmed:false});
+}
+
+function showLobby(){
+  if(!votes[players[0].name]) initRoundVotes();
+  renderLobby();
+  show('lobby');
+}
+
+function renderLobby(){
+  $('round-badge').textContent=`Round ${round} / ${totalRounds}`;
+
+  // attempt notice
+  const notice=$('attempt-notice');
+  if(attempt===2){
+    notice.style.display='block';
+    notice.textContent='⚠ Re-vote (2nd attempt this round) — if all abstain again, a genre will be drawn by lot';
+  } else {
+    notice.style.display='none';
+  }
+
+  $('player-grid').innerHTML=players.map((p,i)=>{
+    const voted=votes[p.name]&&votes[p.name].confirmed;
+    return `<div class="player-icon${voted?' voted':''}" ${voted?'':` onclick="goVote('${p.name}')"`}>
+      <div class="player-avatar" style="background:${COLORS[i%COLORS.length]};color:${TCOLORS[i%TCOLORS.length]}">${p.name.slice(0,2).toUpperCase()}</div>
+      <div class="player-name">${p.name}</div>
+      <span class="check">✓</span>
+    </div>`;
+  }).join('');
+  $('results-btn').disabled=!players.every(p=>votes[p.name]&&votes[p.name].confirmed);
+}
+
+function goVote(name){
+  currentVoter=name;
+  $('pass-name').textContent=name;
+  $('pass-name-btn').textContent=name;
+  show('pass-screen');
+}
+
+function enterVoting(){
+  const player=players.find(p=>p.name===currentVoter);
+  $('voter-name').textContent=currentVoter;
+  $('vote-round-info').textContent=attempt===2?`Round ${round} — 2nd attempt`:(`Round ${round}`);
+
+  // show attempt notice in voting screen
+  const vn=$('attempt-notice-vote');
+  if(attempt===2){
+    vn.style.display='block';
+    vn.textContent='⚠ 2nd attempt this round — all 3 genre cards have been redrawn';
+  } else {
+    vn.style.display='none';
+  }
+
+  [1,2,3].forEach(i=>$('btn'+i).className='vote-btn');
+  $('btn-pass').className='vote-btn pass-btn';
+  votes[currentVoter]={choices:[],pass:false,confirmed:false};
+  updateUI(player.tickets);
+  show('voting');
+}
+
+function updateUI(tickets){
+  const v=votes[currentVoter];
+  const ind=$('sel-indicator');
+  if(v.pass){
+    ind.innerHTML='<span class="sel-badge pass">Abstain</span>';
+  } else if(v.choices.length===0){
+    ind.innerHTML='<span class="no-sel">Nothing selected yet</span>';
+  } else {
+    ind.innerHTML=v.choices.map(c=>`<span class="sel-badge">Option ${c}</span>`).join('');
+  }
+  const cost=v.choices.length;
+  const canConfirm=v.pass||(cost>0&&cost<=tickets);
+  $('confirm-btn').disabled=!canConfirm;
+  const w=$('ticket-warning');
+  if(v.pass){w.textContent='Abstaining this round';w.style.color='#BA7517';}
+  else if(cost===0){w.textContent=`${tickets} valid vote(s) remaining`;w.style.color='#666';}
+  else if(cost>tickets){w.textContent=`Not enough votes — ${tickets} remaining, ${cost} selected`;w.style.color='#791F1F';}
+  else{w.textContent=`${tickets} remaining · using ${cost}`;w.style.color='#666';}
+}
+
+function toggleVote(n){
+  const player=players.find(p=>p.name===currentVoter);
+  const v=votes[currentVoter];
+  if(v.choices.includes(n)){v.choices=v.choices.filter(c=>c!==n);$('btn'+n).className='vote-btn';}
+  else{v.choices=[...v.choices,n];$('btn'+n).className='vote-btn selected';v.pass=false;$('btn-pass').className='vote-btn pass-btn';}
+  updateUI(player.tickets);
+}
+
+function togglePass(){
+  const player=players.find(p=>p.name===currentVoter);
+  const v=votes[currentVoter];
+  v.pass=!v.pass;
+  if(v.pass){v.choices=[];[1,2,3].forEach(i=>$('btn'+i).className='vote-btn');$('btn-pass').className='vote-btn pass-btn selected';}
+  else{$('btn-pass').className='vote-btn pass-btn';}
+  updateUI(player.tickets);
+}
+
+function confirmVote(){
+  const player=players.find(p=>p.name===currentVoter);
+  const v=votes[currentVoter];
+  if(!v.pass) player.tickets-=v.choices.length;
+  v.confirmed=true;
+  save();
+  renderLobby();
+  show('lobby');
+}
+
+function cancelVoting(){votes[currentVoter]={choices:[],pass:false,confirmed:false};renderLobby();show('lobby');}
+function backToLobby(){renderLobby();show('lobby');}
+
+function showResults(){
+  const tally={1:0,2:0,3:0};
+  players.forEach(p=>{const v=votes[p.name];if(v&&!v.pass)v.choices.forEach(c=>tally[c]++);});
+  const max=Math.max(tally[1],tally[2],tally[3]);
+  const isLastRound=round>=totalRounds;
+
+  $('results-title').textContent=attempt===2?`Round ${round} Results (2nd attempt)`:`Round ${round} Results`;
+  [1,2,3].forEach(i=>{
+    $('res'+i+'-num').textContent=tally[i];
+    $('res'+i).className='result-card'+(tally[i]===max&&max>0?' winner':'');
+  });
+
+  const notice=$('results-notice');
+  const verdict=$('result-verdict');
+
+  if(max===0){
+    if(attempt===1){
+      // First time all abstain → redraw and revote
+      notice.style.display='block';
+      notice.className='notice notice-warning';
+      notice.textContent='No valid votes — discard all 3 genre cards, redraw 3 new ones, and vote again (2nd attempt)';
+      verdict.textContent='';
+      $('next-btn').textContent='Redraw & Re-vote ↗';
+      $('next-btn').onclick=startSecondAttempt;
+    } else {
+      // Second time all abstain → draw by lot
+      notice.style.display='block';
+      notice.className='notice notice-warning';
+      notice.textContent='No valid votes again — draw by lot to determine the genre';
+      verdict.textContent='🎲 Draw lots from the 3 new genre cards';
+      $('next-btn').textContent=isLastRound?'Finish Game ↗':'Next Round ↗';
+      $('next-btn').onclick=isLastRound?finishGame:nextRound;
+    }
+  } else {
+    notice.style.display='none';
+    const winners=[1,2,3].filter(i=>tally[i]===max);
+    verdict.textContent=winners.length>1
+      ?`Tie between Option ${winners.join(' & ')} — draw lots to decide`
+      :`Option ${winners[0]} wins!`;
+    $('next-btn').textContent=isLastRound?'Finish Game ↗':'Next Round ↗';
+    $('next-btn').onclick=isLastRound?finishGame:nextRound;
+  }
+
+  show('results');
+}
+
+function startSecondAttempt(){
+  attempt=2;
+  votes={};
+  initRoundVotes();
+  save();
+  renderLobby();
+  show('lobby');
+}
+
+function nextRound(){
+  round++;
+  attempt=1;
+  votes={};
+  initRoundVotes();
+  save();
+  renderLobby();
+  show('lobby');
+}
+
+function finishGame(){
+  $('done-stats').innerHTML=`${players.length} players · ${totalRounds} rounds completed`;
+  show('done');
+}
+
+function confirmReset(){
+  if(confirm('Reset the game? All progress will be lost.')){
+    try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+    players=[];round=1;totalRounds=10;maxTickets=5;votes={};currentVoter=null;attempt=1;
+    $('player-list').innerHTML='';
+    $('start-btn').disabled=true;
+    $('tickets-slider').value=5;$('tickets-out').textContent='5';
+    $('rounds-slider').value=10;$('rounds-out').textContent='10';
+    show('setup');
+  }
+}
+
+window.addEventListener('load',()=>{
+  if(loadSaved()&&players.length>0){
+    renderTags();
+    $('tickets-slider').value=maxTickets;$('tickets-out').textContent=maxTickets;
+    $('rounds-slider').value=totalRounds;$('rounds-out').textContent=totalRounds;
+    $('start-btn').disabled=false;
+    if(Object.keys(votes).length>0){renderLobby();show('lobby');}
+  }
+});
+</script>
+</body>
+</html>
