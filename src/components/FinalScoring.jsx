@@ -23,9 +23,10 @@ export default function FinalScoring({ roomCode, playerId, gameState, onLeave })
   const otherPlayers = players.filter(p => p.id !== playerId)
 
   async function handleSubmit() {
-    if (Object.keys(myGuesses).length !== otherPlayers.length) return
+    const filledGuesses = Object.fromEntries(Object.entries(myGuesses).filter(([, v]) => v != null))
+    if (Object.keys(filledGuesses).length !== otherPlayers.length) return
     await update(ref(db), {
-      [`games/${roomCode}/finalScoring/guesses/${playerId}`]: myGuesses,
+      [`games/${roomCode}/finalScoring/guesses/${playerId}`]: filledGuesses,
     })
     setSubmitted(true)
   }
@@ -50,52 +51,63 @@ export default function FinalScoring({ roomCode, playerId, gameState, onLeave })
       updates[`games/${roomCode}/players/${player.id}/finalScore`] = finalScore
     })
 
-    // 找赢家
-    let maxScore = -Infinity, winnerId = null
+    // 找赢家（支持并列）
+    let maxScore = -Infinity
     players.forEach(p => {
       const s = updates[`games/${roomCode}/players/${p.id}/finalScore`]
-      if (s > maxScore) { maxScore = s; winnerId = p.id }
+      if (s > maxScore) maxScore = s
     })
+    const winnerIds = players
+      .filter(p => updates[`games/${roomCode}/players/${p.id}/finalScore`] === maxScore)
+      .map(p => p.id)
 
     updates[`games/${roomCode}/finalScoring/revealed`] = true
-    updates[`games/${roomCode}/finalScoring/winnerId`] = winnerId
+    updates[`games/${roomCode}/finalScoring/winnerIds`] = winnerIds
     await update(ref(db), updates)
   }
 
   const submittedCount = players.filter(p => guesses[p.id]).length
   const isCreator = gameState.meta?.creatorId === playerId
-  const winner = revealed ? gameState.players?.[finalData.winnerId] : null
-  const myFinalScore = me?.finalScore
 
   // 已揭晓
   if (revealed) {
     const sortedRounds = Object.entries(gameState.rounds || {})
       .sort(([a], [b]) => parseInt(a) - parseInt(b))
     const sortedPlayers = [...players].sort((a, b) => (b.finalScore ?? 0) - (a.finalScore ?? 0))
+    const winnerIds = finalData.winnerIds || (finalData.winnerId ? [finalData.winnerId] : [])
+    const isTied = winnerIds.length > 1
+    const amWinner = winnerIds.includes(playerId)
 
     return (
       <div className="min-h-screen p-4 pb-24">
         <div className="text-center mb-4">
           <div className="text-4xl mb-2">🎬</div>
           <h2 className="text-xl font-bold text-purple-700">{t('gameOver')}</h2>
+          {isTied && (
+            <p className="text-sm text-amber-600 mt-1">{isZh ? '🤝 平局！' : '🤝 Tie!'}</p>
+          )}
         </div>
 
-        {/* Winner + my rank */}
+        {/* Winners + my rank */}
         <div className="bg-white border rounded-xl p-4 mb-4 flex flex-col gap-2">
-          {winner && (
-            <div className="flex items-center gap-3 py-2 border-b">
-              <span className="text-sm font-bold w-5 text-gray-400">1</span>
-              <span className="text-sm font-medium flex-1 text-yellow-700">{winner.name}</span>
-              <span className="text-xs mr-1">🏆</span>
-              <span className="text-sm font-bold text-yellow-700">{winner.finalScore ?? 0}</span>
-            </div>
-          )}
-          {me && me.id !== finalData.winnerId && (
-            <div className="flex items-center gap-3 py-2">
+          {winnerIds.map((wid, i) => {
+            const w = gameState.players?.[wid]
+            if (!w) return null
+            return (
+              <div key={wid} className={`flex items-center gap-3 py-2 ${i < winnerIds.length - 1 ? 'border-b' : ''}`}>
+                <span className="text-sm font-bold w-5 text-gray-400">1</span>
+                <span className="text-sm font-medium flex-1 text-yellow-700">{w.name}</span>
+                <span className="text-xs mr-1">🏆</span>
+                <span className="text-sm font-bold text-yellow-700">{w.finalScore ?? 0}</span>
+              </div>
+            )
+          })}
+          {me && !amWinner && (
+            <div className="flex items-center gap-3 py-2 border-t">
               <span className="text-sm font-bold w-5 text-gray-400">
                 {sortedPlayers.findIndex(p => p.id === playerId) + 1}
               </span>
-              <span className="text-sm font-medium flex-1">我</span>
+              <span className="text-sm font-medium flex-1">{isZh ? '我' : 'Me'}</span>
               <span className="text-sm font-bold text-purple-700">{me.finalScore ?? 0}</span>
             </div>
           )}
@@ -152,34 +164,53 @@ export default function FinalScoring({ roomCode, playerId, gameState, onLeave })
       <div className="min-h-screen p-6 pb-36">
         <h2 className="text-xl font-bold text-purple-700 mb-2">{t('guessIdentities')}</h2>
         <p className="text-sm text-gray-400 mb-6">{t('guessSubtitle')}</p>
-        {otherPlayers.map(player => (
-          <div key={player.id} className="mb-4">
-            <div className="flex items-baseline justify-between mb-2">
-              <p className="text-sm font-medium text-gray-700">{t('guessFor', { name: player.name })}</p>
-              <span className="text-xs text-gray-400">{t('currentScorePts')} <span className="font-semibold text-purple-600">{player.currentScore ?? 0}</span>{t('currentScoreSuffix') ? ' ' + t('currentScoreSuffix') : ''}</span>
+        {otherPlayers.map(player => {
+          const usedByOthers = new Set(
+            Object.entries(myGuesses)
+              .filter(([pid]) => pid !== player.id)
+              .map(([, cardId]) => cardId)
+          )
+          return (
+            <div key={player.id} className="mb-4">
+              <div className="mb-2">
+                <p className="text-sm font-medium text-gray-700">{t('guessFor', { name: player.name })}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {IDENTITY_CARDS.map(card => {
+                  const isSelected = myGuesses[player.id] === card.id
+                  const isUsed = usedByOthers.has(card.id)
+                  return (
+                    <button
+                      key={card.id}
+                      onClick={() => {
+                        if (isUsed) return
+                        setMyGuesses(prev => ({
+                          ...prev,
+                          [player.id]: isSelected ? undefined : card.id,
+                        }))
+                      }}
+                      disabled={isUsed}
+                      className={`p-2.5 border rounded-xl text-left text-sm transition-all ${
+                        isSelected
+                          ? 'border-purple-500 bg-purple-50'
+                          : isUsed
+                          ? 'border-gray-100 bg-gray-50 opacity-40 cursor-not-allowed'
+                          : 'border-gray-200'
+                      }`}
+                    >
+                      <p className="font-medium">{isZh ? card.name : card.nameEn}</p>
+                      <p className="text-xs text-gray-400">{isZh ? card.nameEn : card.name}</p>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {IDENTITY_CARDS.map(card => (
-                <button
-                  key={card.id}
-                  onClick={() => setMyGuesses({ ...myGuesses, [player.id]: card.id })}
-                  className={`p-2.5 border rounded-xl text-left text-sm transition-all ${
-                    myGuesses[player.id] === card.id
-                      ? 'border-purple-500 bg-purple-50'
-                      : 'border-gray-200'
-                  }`}
-                >
-                  <p className="font-medium">{isZh ? card.name : card.nameEn}</p>
-                  <p className="text-xs text-gray-400">{isZh ? card.nameEn : card.name}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+          )
+        })}
         <div className="fixed bottom-0 left-0 right-0 px-4 pt-4 bg-white border-t" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
           <button
             onClick={handleSubmit}
-            disabled={Object.keys(myGuesses).length !== otherPlayers.length}
+            disabled={Object.values(myGuesses).filter(v => v != null).length !== otherPlayers.length}
             className="w-full py-3 bg-purple-600 text-white rounded-xl font-medium disabled:opacity-40"
           >
             {t('submitGuesses')}

@@ -5,45 +5,37 @@ export function calcRoundScore(identityId, genre, role, playedMissions = []) {
   const identity = IDENTITY_CARDS.find(c => c.id === identityId)
   if (!identity || !role) return 0
 
-  let score = 0
-  let genreScore = 0
-  let genderScore = 0
-  let positionScore = 0
+  // 剧型维度基础分
+  let genreScore = identity.genres.includes(genre) ? 2 : 0
 
-  // 剧型维度
-  if (identity.genres.includes(genre)) genreScore = 2
-
-  // 性别维度
-  const crossGender = role.gender !== identity.gender && identity.gender !== '无'
-  const hasGenderSwap = playedMissions.includes('gender-swap')
-  if (identity.gender === '无') {
-    genderScore = 1
-  } else if (crossGender && !hasGenderSwap) {
-    genderScore = 0
-  } else {
-    genderScore = 2
-  }
-
-  // 角色位置维度
-  const hasRoleReversal = playedMissions.includes('role-reversal')
-  if (hasRoleReversal) {
-    positionScore = 2
-  } else if (role.position === identity.role) {
-    positionScore = 2
-  }
-
-  score = genreScore + genderScore + positionScore
-
-  // 特定剧型任务牌加成
+  // 特定剧型任务牌：匹配时升至+2；若身份牌已匹配该剧型则升至+3（不叠加）
   const genreMissionMap = {
     'retro': '年代', 'comedy-king': '喜剧', 'action-hero': '动作',
     'fright-night': '恐怖', 'scifi-buff': '科幻', 'documentary-buff': '纪录片'
   }
   for (const [missionId, targetGenre] of Object.entries(genreMissionMap)) {
     if (playedMissions.includes(missionId) && genre === targetGenre) {
-      score += 2
+      genreScore = identity.genres.includes(genre) ? 3 : 2
     }
   }
+
+  // 性别维度（gender-swap 仅对当前角色生效，由调用方筛选后传入）
+  const hasGenderSwap = playedMissions.includes('gender-swap')
+  const crossGender = role.gender !== identity.gender && identity.gender !== '无'
+  let genderScore
+  if (identity.gender === '无') {
+    genderScore = hasGenderSwap ? 2 : 1
+  } else if (crossGender && !hasGenderSwap) {
+    genderScore = 0
+  } else {
+    genderScore = 2
+  }
+
+  // 角色位置维度（role-reversal 仅对当前角色生效，由调用方筛选后传入）
+  const hasRoleReversal = playedMissions.includes('role-reversal')
+  const positionScore = (hasRoleReversal || role.position === identity.role) ? 2 : 0
+
+  let score = genreScore + genderScore + positionScore
 
   // 独角兽
   if (playedMissions.includes('solo-star') && role.sceneType === '独角戏') score += 2
@@ -51,6 +43,18 @@ export function calcRoundScore(identityId, genre, role, playedMissions = []) {
   // 戏霸（多角色）由外部处理
 
   return score
+}
+
+// 过滤角色专属任务牌（role-reversal / gender-swap 只对打出时对应的角色生效）
+export function filterMissionsForRole(allPlayedCards, roleKey) {
+  return allPlayedCards
+    .filter(c => {
+      if (c.cardId === 'role-reversal' || c.cardId === 'gender-swap') {
+        return c.roleKey === roleKey
+      }
+      return true
+    })
+    .map(c => c.cardId)
 }
 
 // 计算参演奖励

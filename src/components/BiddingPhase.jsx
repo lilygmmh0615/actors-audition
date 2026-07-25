@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ref, update } from 'firebase/database'
 import { db } from '../lib/firebase'
 import { SCENE_CARDS, MISSION_CARDS, GENRE_NAMES, SCENE_TYPE_NAMES, POSITION_NAMES, GENDER_NAMES, ALIGNMENT_LABELS } from '../lib/gameData'
-import { calcRoundScore } from '../lib/gameLogic'
+import { calcRoundScore, filterMissionsForRole } from '../lib/gameLogic'
 import { IDENTITY_CARDS } from '../lib/gameData'
 
 export default function BiddingPhase({ roomCode, playerId, gameState, isHost, currentRound }) {
@@ -45,6 +45,23 @@ export default function BiddingPhase({ roomCode, playerId, gameState, isHost, cu
   const [expandedInfo, setExpandedInfo] = useState(null)
   const [pendingPlay, setPendingPlay] = useState(null)
 
+  const [scoreBanner, setScoreBanner] = useState(null)
+  const seenCastings = useRef(
+    new Set(Object.entries(castings).filter(([, c]) => c.playerId === playerId).map(([k]) => k))
+  )
+  const bannerTimer = useRef(null)
+  useEffect(() => {
+    for (const [roleKey, casting] of Object.entries(castings)) {
+      if (casting.playerId === playerId && !seenCastings.current.has(roleKey)) {
+        seenCastings.current.add(roleKey)
+        if (bannerTimer.current) clearTimeout(bannerTimer.current)
+        setScoreBanner({ points: casting.scoreAdded ?? 0, roleKey })
+        bannerTimer.current = setTimeout(() => setScoreBanner(null), 3000)
+        break
+      }
+    }
+  }, [castings, playerId])
+
   async function handleSetScene() {
     if (!selectedScene) return
     await update(ref(db), {
@@ -62,9 +79,9 @@ export default function BiddingPhase({ roomCode, playerId, gameState, isHost, cu
     const myIdentity = IDENTITY_CARDS.find(c => c.id === winner.identityCard)
 
     // Collect this winner's played hidden mission card IDs for this round
-    const winnerMissions = Object.values(playedCards)
+    const allWinnerCards = Object.values(playedCards)
       .filter(c => c.playerId === winnerInput && c.cardId)
-      .map(c => c.cardId)
+    const winnerMissions = filterMissionsForRole(allWinnerCards, role.key)
 
     const roundScore = myIdentity
       ? calcRoundScore(myIdentity.id, genre, { ...role, sceneType: scene?.type }, winnerMissions)
@@ -152,7 +169,7 @@ export default function BiddingPhase({ roomCode, playerId, gameState, isHost, cu
     } else {
       await update(ref(db), {
         [`games/${roomCode}/rounds/${currentRound}/playedCards/${ts}`]: {
-          playerId, revealed: false, cardId: baseId, instanceId,
+          playerId, revealed: false, cardId: baseId, instanceId, roleKey: currentRole?.key,
         },
       })
     }
@@ -207,6 +224,22 @@ export default function BiddingPhase({ roomCode, playerId, gameState, isHost, cu
 
   return (
     <div className="flex flex-col gap-4">
+
+      {/* Score banner */}
+      {scoreBanner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+          <div className="bg-purple-600 text-white rounded-3xl px-10 py-6 text-center shadow-2xl">
+            <p className="text-xs font-medium opacity-70 mb-1">
+              {isZh ? `角色 ${scoreBanner.roleKey}` : `Role ${scoreBanner.roleKey}`}
+            </p>
+            <p className="text-5xl font-bold tracking-tight">
+              {scoreBanner.points >= 0 ? '+' : ''}{scoreBanner.points}
+            </p>
+            <p className="text-xs opacity-70 mt-1">{isZh ? '分' : 'pts'}</p>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold text-gray-700">{t('biddingPhase')}</h2>
         {genre && (
@@ -347,7 +380,6 @@ export default function BiddingPhase({ roomCode, playerId, gameState, isHost, cu
                 }`}
               >
                 <span className="font-medium">{p.name}</span>
-                <span className="text-xs text-gray-400">{t('tokensRemaining', { n: p.bidTokens ?? 50 })}</span>
               </button>
             ))}
           </div>
